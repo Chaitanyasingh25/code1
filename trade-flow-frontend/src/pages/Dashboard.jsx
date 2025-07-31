@@ -4,13 +4,13 @@ import SideBar from "../components/SideBar";
 import DashboardTable from "../components/DashboardTable";
 import axios from "axios";
 import toast from "react-hot-toast";
+import Navbar from "../components/Navbar";
 import "./Dashboard.css";
 
 const Dashboard = () => {
   const [watchlist, setWatchlist] = useState([]);
   const [dashboardData, setDashboardData] = useState([]);
 
-  // ✅ Fetch full dashboard summary
   const fetchDashboardData = async () => {
     const token = localStorage.getItem("token");
     try {
@@ -24,7 +24,6 @@ const Dashboard = () => {
     }
   };
 
-  // ✅ Fetch watchlist
   const fetchWatchlist = async () => {
     const token = localStorage.getItem("token");
     try {
@@ -38,7 +37,6 @@ const Dashboard = () => {
     }
   };
 
-  // ✅ Extract token + user_id on first load
   useEffect(() => {
     const url = new URLSearchParams(window.location.search);
     const token = url.get("token");
@@ -50,35 +48,39 @@ const Dashboard = () => {
     }
   }, []);
 
-  // ✅ Load all dashboard data once on mount
   useEffect(() => {
     fetchWatchlist();
     fetchDashboardData();
   }, []);
 
   return (
-    <div className="dashboard-wrapper">
-      <SideBar
-        watchlist={watchlist}
-        refresh={fetchWatchlist}
-        dashboardData={dashboardData}
-      />
-      <main className="dashboard-content">
-        <div className="search-bar-wrapper">
-          <SearchBar
-            onAddToWatchlist={fetchWatchlist}
-            setDashboardData={setDashboardData}
-          />
-          <button className="reset-button" onClick={fetchDashboardData}>
-            Reset
-          </button>
-        </div>
-        <DashboardTable
-          data={dashboardData}
-          refresh={fetchDashboardData}
+    <>
+      {/* ✅ Navbar added at top */}
+      <Navbar />
+
+      <div className="dashboard-wrapper">
+        <SideBar
+          watchlist={watchlist}
+          refresh={fetchWatchlist}
+          dashboardData={dashboardData}
         />
-      </main>
-    </div>
+        <main className="dashboard-content">
+          <div className="search-bar-wrapper">
+            <SearchBar
+              onAddToWatchlist={fetchWatchlist}
+              setDashboardData={setDashboardData}
+            />
+            <button className="reset-button" onClick={fetchDashboardData}>
+              Reset
+            </button>
+          </div>
+          <DashboardTable
+            data={dashboardData}
+            refresh={fetchDashboardData}
+          />
+        </main>
+      </div>
+    </>
   );
 };
 

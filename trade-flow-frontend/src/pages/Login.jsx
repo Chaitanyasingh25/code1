@@ -10,11 +10,11 @@ const Login = () => {
     <div className="login-page">
       <div className="login-left">
         <h1>TRADE FLOW</h1>
-        <p>Smart trading powered by Zerodha.</p>
+        <p>Smart trading.</p>
         <button onClick={handleLogin} className="login-button">Login with Zerodha</button>
       </div>
       <div className="login-right">
-        <img src="/illustration.png" alt="Login visual" />
+        <img src="" alt="Login visual" />
       </div>
     </div>
   );

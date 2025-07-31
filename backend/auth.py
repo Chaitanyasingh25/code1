@@ -57,8 +57,8 @@ def callback():
             "user_id": data["user_id"]
         })
         print("LOGIN CALLBACK REDIRECT TO FRONTEND:")
-        print(f"http://localhost:5173/dashboard?{query}")
-        return redirect(f"http://localhost:5173/dashboard?{query}")
+        print(f"http://localhost:5173/vendor?{query}")
+        return redirect(f"http://localhost:5173/vendor?{query}")
 
     except Exception as e:
         return f"Login failed: {str(e)}"

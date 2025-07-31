@@ -10,6 +10,8 @@ from routes.watchlist import watchlist_bp
 from routes.search import search_bp
 from routes.historical import historical_bp
 from routes.orders import orders_bp
+from routes.vendor import vendor_bp
+
 
 from instrument_master import (
     load_instruments,
@@ -34,6 +36,7 @@ app.register_blueprint(quote_bp)
 app.register_blueprint(watchlist_bp)
 app.register_blueprint(historical_bp)
 app.register_blueprint(orders_bp)
+app.register_blueprint(vendor_bp)
 
 # Routes
 @app.route("/api/load-instruments")
@@ -53,5 +56,5 @@ for rule in app.url_map.iter_rules():
 
 if __name__ == "__main__":
     socketio.init_app(app)
-    socketio.run(app, debug=True)
+    socketio.run(app, host="0.0.0.0", port=5000, debug=True)
 
