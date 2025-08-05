@@ -8,7 +8,6 @@ const SideBar = ({ watchlist, refresh, dashboardData }) => {
   const [summary, setSummary] = useState({ investment: 0, return_pct: 0 });
   const [selectedSymbol, setSelectedSymbol] = useState(null);
 
-  // ✅ Compute total investment and returns
   useEffect(() => {
     if (!dashboardData || dashboardData.length === 0) return;
 
@@ -23,7 +22,6 @@ const SideBar = ({ watchlist, refresh, dashboardData }) => {
     });
   }, [dashboardData]);
 
-  // ✅ Remove item from watchlist
   const handleRemove = async (symbol) => {
     const token = localStorage.getItem("token");
     try {
@@ -39,43 +37,47 @@ const SideBar = ({ watchlist, refresh, dashboardData }) => {
   };
 
   return (
-    <div className="sidebar">
-      <div className="summary">
-        <h2>Investment Summary</h2>
-        <p><strong>Investment:</strong> ₹{summary.investment}</p>
-        <p>
-          <strong>P&L:</strong>{" "}
-          <span className={summary.return_pct >= 0 ? "profit" : "loss"}>
-            {summary.return_pct}%
-          </span>
-        </p>
-      </div>
+    <aside className="sidebar glass-panel fade-in">
+      <section className="summary-card">
+        <h2>💼 Investment Summary</h2>
+        <div className="summary-stats">
+          <p><span>Investment:</span> ₹{summary.investment}</p>
+          <p>
+            <span>P&L:</span>{" "}
+            <span className={summary.return_pct >= 0 ? "profit" : "loss"}>
+              {summary.return_pct}%
+            </span>
+          </p>
+        </div>
+      </section>
 
-      <div className="watchlist">
-        <h3>Your Watchlist</h3>
+      <section className="watchlist-card">
+        <h3>👀 Watchlist</h3>
         {watchlist.length === 0 ? (
-          <p className="muted">No items yet</p>
+          <p className="muted">No symbols added yet</p>
         ) : (
-          <ul>
+          <ul className="watchlist-list">
             {watchlist.map((item, index) => {
-              let tag = "";
-              if (item.segment?.startsWith("FUT")) tag = "Futures";
-              else if (item.segment?.startsWith("OPT")) tag = "Options";
-              else tag = "Cash";
+              const tag = item.segment?.startsWith("FUT")
+                ? "Futures"
+                : item.segment?.startsWith("OPT")
+                ? "Options"
+                : "Cash";
 
               return (
                 <li
                   key={index}
-                  className="watchlist-item"
+                  className="watchlist-item slide-up"
                   onClick={() => setSelectedSymbol(item)}
                 >
-                  <span>
-                    {item.symbol} ({item.exchange}){" "}
-                    <span className="muted">[{tag}]</span>
-                  </span>
+                  <div className="symbol-info">
+                    <strong>{item.symbol}</strong> <small>({item.exchange})</small>
+                    <span className="tag">{tag}</span>
+                  </div>
                   <button
+                    className="remove-btn"
                     onClick={(e) => {
-                      e.stopPropagation(); // prevent modal open
+                      e.stopPropagation();
                       handleRemove(item.symbol);
                     }}
                   >
@@ -86,9 +88,8 @@ const SideBar = ({ watchlist, refresh, dashboardData }) => {
             })}
           </ul>
         )}
-      </div>
+      </section>
 
-      {/* ✅ Trade Modal */}
       {selectedSymbol && (
         <TradeModal
           symbol={selectedSymbol.symbol}
@@ -96,7 +97,7 @@ const SideBar = ({ watchlist, refresh, dashboardData }) => {
           onClose={() => setSelectedSymbol(null)}
         />
       )}
-    </div>
+    </aside>
   );
 };
 

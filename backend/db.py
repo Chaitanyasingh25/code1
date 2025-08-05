@@ -6,6 +6,9 @@ from pymysql.cursors import DictCursor
 
 load_dotenv()
 
+print("ENV USER:", os.getenv("MYSQL_USER"))
+print("ENV PASS:", os.getenv("MYSQL_PASSWORD"))
+
 def get_db_connection():
     return pymysql.connect(
         host=os.getenv("MYSQL_HOST"),
@@ -14,3 +17,6 @@ def get_db_connection():
         database=os.getenv("MYSQL_DB"),
         cursorclass=DictCursor  # ✅ This is the correct way for pymysql
     )
+
+print("✅ Connection successful!")
+

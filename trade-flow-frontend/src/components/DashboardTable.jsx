@@ -1,22 +1,73 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
+import CalculatorModal from "./CalculatorModal";
 import "./DashboardTable.css";
 
-const DashboardTable = ({ data, refresh }) => {
-  const [expanded, setExpanded] = useState(null);
-  const [lots, setLots] = useState({});
-  const [segmentFilter, setSegmentFilter] = useState("All");
+const DashboardTable = ({ data, refresh, showCalculator = false, onDelete, showDelete }) => {
+  const [calcSymbol, setCalcSymbol] = useState(null);
+  const [rows, setRows] = useState([]);
 
-  const handleLotsChange = async (symbol, value) => {
+  useEffect(() => {
+    const initialized = data.map((stock) => {
+      const lots = stock.lots || 1;
+      const ltp = stock.last_price || stock.current_value / stock.quantity || 1;
+      const buyPrice = stock.buy_price;
+      const investment = buyPrice * lots;
+      const currentValue = ltp * lots;
+      const pnl = currentValue - investment;
+      const span = stock.span_margin || 0;
+      const exposure = stock.exposure_margin || 0;
+      const totalMargin = stock.margin_required || 0;
+      const leverage = totalMargin > 0 ? (currentValue / totalMargin).toFixed(2) : "N/A";
+
+      return {
+        ...stock,
+        lots,
+        buy_price: buyPrice,
+        last_price: ltp,
+        investment,
+        current_value: currentValue,
+        pnl,
+        span_margin: span,
+        exposure_margin: exposure,
+        margin_required: totalMargin,
+        leverage,
+      };
+    });
+    setRows(initialized);
+  }, [data]);
+
+  const handleChange = (index, field, value) => {
+    const updated = [...rows];
+    const row = { ...updated[index] };
+    const num = parseFloat(value) || 0;
+    row[field] = num;
+
+    if (field === "lots") {
+      row.investment = row.buy_price * row.lots;
+      row.current_value = row.last_price * row.lots;
+    } else if (field === "buy_price") {
+      row.investment = row.buy_price * row.lots;
+    } else if (field === "investment") {
+      row.buy_price = row.lots > 0 ? row.investment / row.lots : 0;
+    } else if (field === "current_value") {
+      row.last_price = row.lots > 0 ? row.current_value / row.lots : 0;
+    }
+
+    row.pnl = row.current_value - row.investment;
+    row.leverage = row.margin_required > 0 ? (row.current_value / row.margin_required).toFixed(2) : "N/A";
+
+    updated[index] = row;
+    setRows(updated);
+  };
+
+  const handleLotsSave = async (symbol, lots) => {
     const token = localStorage.getItem("token");
-    const newLots = parseInt(value) || 1;
-    setLots((prev) => ({ ...prev, [symbol]: newLots }));
-
     try {
       await axios.post(
         "http://localhost:5000/api/set-lots",
-        { symbol, lots: newLots },
+        { symbol, lots },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       toast.success("Lots updated");
@@ -27,134 +78,113 @@ const DashboardTable = ({ data, refresh }) => {
     }
   };
 
-  const fetchExtraInfo = async (symbol) => {
-    const token = localStorage.getItem("token");
-    const exchange = "NSE";
-    const fullSymbol = `${exchange}:${symbol}`;
-
-    try {
-      const res = await axios.get(
-        `http://localhost:5000/api/quote?symbol=${fullSymbol}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      const data = res.data;
-      return data[fullSymbol] || Object.values(data)[0];
-    } catch (err) {
-      console.error("Error fetching quote info:", err);
-      return null;
-    }
-  };
-
-  const toggleExpand = async (symbol) => {
-    if (expanded?.symbol === symbol) {
-      setExpanded(null);
-    } else {
-      const info = await fetchExtraInfo(symbol);
-      setExpanded({ symbol, info });
-    }
-  };
-
-  const getSegment = (symbol) => {
-    if (symbol.includes("FUT")) return "Futures";
-    if (symbol.includes("CE") || symbol.includes("PE")) return "Options";
-    return "Cash";
-  };
-
-  const filteredData = data.filter((stock) => {
-    const segment = getSegment(stock.symbol);
-    return segmentFilter === "All" || segment === segmentFilter;
-  });
-
   return (
-    <div className="table-wrapper">
-      <div className="filters" style={{ marginBottom: "12px" }}>
-        <label htmlFor="segment-filter" style={{ marginRight: "8px" }}>
-          Filter by Segment:
-        </label>
-        <select
-          id="segment-filter"
-          value={segmentFilter}
-          onChange={(e) => setSegmentFilter(e.target.value)}
-        >
-          <option value="All">All</option>
-          <option value="Cash">Cash</option>
-          <option value="Futures">Futures</option>
-          <option value="Options">Options</option>
-        </select>
-      </div>
-
-      <table className="dashboard-table">
+    <div className="table-wrapper fade-in">
+      <table className="dashboard-table glass-table">
         <thead>
           <tr>
-            <th>Instrument</th>
-            <th>Segment</th>
-            <th>Buy Price</th>
+            <th>Symbol</th>
+            <th>Buy</th>
             <th>Lots</th>
             <th>Investment</th>
-            <th>Current Value</th>
+            <th>Current</th>
             <th>P&L</th>
-            <th>More</th>
+            <th>Margin</th>
+            {showCalculator && <th>📈</th>}
+            {onDelete && <th>❌</th>}
           </tr>
         </thead>
         <tbody>
-          {filteredData.map((stock) => {
-            const lot = lots[stock.symbol] || stock.lots || 1;
-            const ltp = stock.last_price;
-            const investment = (stock.buy_price * lot).toFixed(2);
-            const value = (ltp * lot).toFixed(2);
-            const pnl = (value - investment).toFixed(2);
-            const isProfit = pnl >= 0;
-            const segment = getSegment(stock.symbol);
-
+          {rows.map((stock, index) => {
+            const isProfit = stock.pnl >= 0;
             return (
-              <React.Fragment key={stock.symbol}>
-                <tr>
-                  <td>{stock.symbol}</td>
-                  <td><span className="muted">{segment}</span></td>
-                  <td>₹{stock.buy_price}</td>
+              <tr key={stock.symbol} className="stock-row slide-up">
+                <td><strong>{stock.symbol}</strong></td>
+
+                <td>
+                  <input
+                    type="number"
+                    value={stock.buy_price.toFixed(2)}
+                    onChange={(e) => handleChange(index, "buy_price", e.target.value)}
+                  />
+                </td>
+
+                <td>
+                  <input
+                    type="number"
+                    value={stock.lots}
+                    min="1"
+                    onChange={(e) => handleChange(index, "lots", e.target.value)}
+                    onBlur={() => handleLotsSave(stock.symbol, stock.lots)}
+                  />
+                </td>
+
+                <td>
+                  <input
+                    type="number"
+                    value={stock.investment.toFixed(2)}
+                    onChange={(e) => handleChange(index, "investment", e.target.value)}
+                  />
+                </td>
+
+                <td>
+                  <input
+                    type="number"
+                    value={stock.current_value.toFixed(2)}
+                    onChange={(e) => handleChange(index, "current_value", e.target.value)}
+                  />
+                </td>
+
+                <td className={isProfit ? "profit" : "loss"}>
+                  {isProfit ? "▲" : "▼"} ₹{Math.abs(stock.pnl).toFixed(2)}
+                </td>
+
+                <td className="margin-info">
+                  <strong>₹{stock.margin_required.toLocaleString("en-IN")}</strong>
+                  <small>SPAN: ₹{stock.span_margin.toLocaleString("en-IN")}</small>
+                  <small>EXP: ₹{stock.exposure_margin.toLocaleString("en-IN")}</small>
+                  <small>{stock.leverage}×</small>
+                </td>
+
+                {showCalculator && (
                   <td>
-                    <input
-                      type="number"
-                      value={lot}
-                      min="1"
-                      onChange={(e) =>
-                        handleLotsChange(stock.symbol, e.target.value)
+                    <button
+                      className="icon-button"
+                      onClick={() =>
+                        setCalcSymbol({
+                          symbol: stock.symbol,
+                          exchange: stock.exchange || "NSE",
+                        })
                       }
-                    />
-                  </td>
-                  <td>₹{investment}</td>
-                  <td>₹{value}</td>
-                  <td className={isProfit ? "profit" : "loss"}>
-                    {isProfit ? "▲" : "▼"} ₹{Math.abs(pnl)}
-                  </td>
-                  <td>
-                    <button onClick={() => toggleExpand(stock.symbol)}>
-                      {expanded?.symbol === stock.symbol ? "▲" : "▼"}
+                    >
+                      📈
                     </button>
                   </td>
-                </tr>
-                {expanded?.symbol === stock.symbol && (
-                  <tr className="expand-row">
-                    <td colSpan="8">
-                      {expanded.info ? (
-                        <div className="expand-info">
-                          <p><strong>Open:</strong> ₹{expanded.info.ohlc?.open}</p>
-                          <p><strong>High:</strong> ₹{expanded.info.ohlc?.high}</p>
-                          <p><strong>Low:</strong> ₹{expanded.info.ohlc?.low}</p>
-                          <p><strong>Close:</strong> ₹{expanded.info.ohlc?.close}</p>
-                          <p><strong>Required Margin:</strong> ₹{expanded.info.margin?.initial || "N/A"}</p>
-                        </div>
-                      ) : (
-                        <p>Loading...</p>
-                      )}
-                    </td>
-                  </tr>
                 )}
-              </React.Fragment>
+
+                {onDelete && showDelete?.(stock) && (
+                  <td>
+                    <button
+                      className="icon-button"
+                      onClick={() => onDelete(stock.symbol)}
+                    >
+                      ❌
+                    </button>
+                  </td>
+                )}
+              </tr>
             );
           })}
         </tbody>
       </table>
+
+      {calcSymbol && (
+        <CalculatorModal
+          symbol={calcSymbol.symbol}
+          exchange={calcSymbol.exchange}
+          onClose={() => setCalcSymbol(null)}
+        />
+      )}
     </div>
   );
 };

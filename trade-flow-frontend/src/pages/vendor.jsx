@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import axios from "axios";
 import DashboardTable from "../components/DashboardTable";
 import SideBar from "../components/SideBar";
@@ -18,31 +18,40 @@ const Vendor = () => {
   const [exchange, setExchange] = useState("NSE");
   const [buyPrice, setBuyPrice] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [segment, setSegment] = useState("");
 
   const [email, setEmail] = useState("");
   const [contact, setContact] = useState("");
   const [addUserId, setAddUserId] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
 
+  const [userProfile, setUserProfile] = useState(null);
   const token = localStorage.getItem("token");
 
   const handleSearch = async () => {
     if (!searchUserId.trim()) return toast.error("Please enter a user ID.");
+
     setLoading(true);
     try {
       const response = await axios.get(
         `http://localhost:5000/api/vendor/holdings/${searchUserId}`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      setHoldings(response.data);
-      setVendorDashboardData(response.data);
+
+      const { holdings, user } = response.data;
+      setHoldings(holdings || []);
+      setVendorDashboardData(holdings || []);
+      setUserProfile(user || null);
       setViewedUserId(searchUserId);
-      toast.success("Holdings loaded");
-    } catch {
+
+      toast.success(holdings.length === 0 ? "User found. No holdings yet." : "Holdings loaded.");
+    } catch (err) {
+      console.error("Holdings fetch failed:", err);
       setHoldings([]);
-      setViewedUserId("");
       setVendorDashboardData([]);
-      toast.error("User not found or no holdings.");
+      setViewedUserId("");
+      setUserProfile(null);
+      toast.error("User not found.");
     } finally {
       setLoading(false);
     }
@@ -52,22 +61,34 @@ const Vendor = () => {
     if (!symbol || !buyPrice || !quantity || !exchange || !viewedUserId) {
       return toast.error("Please fill all fields");
     }
+
     try {
+      const fullSymbol = `${exchange}:${symbol}`;
+      const quoteRes = await axios.get(
+        `http://localhost:5000/api/quote?symbol=${fullSymbol}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      const quote = quoteRes.data[fullSymbol] || Object.values(quoteRes.data)[0];
+      const ltp = quote?.last_price || buyPrice;
+
       await axios.post(
         `http://localhost:5000/api/vendor/${viewedUserId}/add-stock`,
         {
           symbol,
           exchange,
           quantity: parseInt(quantity),
-          buy_price: parseFloat(buyPrice),
+          buy_price: parseFloat(ltp),
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
+
       toast.success("Stock added to vendor");
       setSymbol("");
       setExchange("NSE");
       setBuyPrice("");
       setQuantity("");
+      setSegment("");
       setSuggestions([]);
       handleSearch();
     } catch {
@@ -86,7 +107,8 @@ const Vendor = () => {
       );
       toast.success("Stock removed.");
       handleSearch();
-    } catch {
+    } catch (err) {
+      console.error("Delete failed:", err);
       toast.error("Delete failed.");
     }
   };
@@ -103,7 +125,9 @@ const Vendor = () => {
     setExchange("NSE");
     setQuantity("");
     setBuyPrice("");
+    setSegment("");
     setSuggestions([]);
+    setUserProfile(null);
     toast.success("Reset successful");
   };
 
@@ -130,19 +154,47 @@ const Vendor = () => {
       const res = await axios.get(`http://localhost:5000/api/search?q=${input}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      setSuggestions(res.data.slice(0, 5)); // top 5
+      setSuggestions(res.data.slice(0, 5));
     } catch {
       setSuggestions([]);
     }
   };
 
-  const handleSymbolSelect = (selected) => {
+  const handleSymbolSelect = async (selected) => {
     setSymbol(selected.tradingsymbol);
     setExchange(selected.exchange);
-    setBuyPrice(selected.last_price || "");
     setQuantity(1);
+    setSegment(selected.instrument_type);
+
+    try {
+      const fullSymbol = `${selected.exchange}:${selected.tradingsymbol}`;
+      const res = await axios.get(`http://localhost:5000/api/quote?symbol=${fullSymbol}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const quote = res.data[fullSymbol] || Object.values(res.data)[0];
+      const price = quote?.last_price || "";
+      setBuyPrice(price);
+    } catch (err) {
+      console.error("Failed to fetch price:", err);
+      toast.error("Failed to fetch price");
+      setBuyPrice("");
+    }
+
     setSuggestions([]);
   };
+
+  const estimatedInvestment = buyPrice && quantity
+    ? (parseFloat(buyPrice) * parseInt(quantity)).toFixed(2)
+    : null;
+
+  const readableSegment = segment === "EQ"
+    ? "Cash"
+    : segment.startsWith("FUT")
+    ? "Futures"
+    : segment.startsWith("OPT")
+    ? "Options"
+    : "";
 
   return (
     <>
@@ -152,80 +204,107 @@ const Vendor = () => {
           watchlist={[]}
           refresh={() => {}}
           dashboardData={vendorDashboardData}
-          customTitle={
-            viewedUserId ? `User ${viewedUserId}'s Investment` : "Investment"
-          }
+          customTitle={viewedUserId ? `User ${viewedUserId}'s Investment` : "Investment"}
         />
 
         <main className="dashboard-content">
-          {/* Top Controls */}
-          <div className="search-bar-wrapper" style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
+          <div className="search-bar-wrapper">
             <input
               placeholder="🔍 Search by User ID"
               value={searchUserId}
               onChange={(e) => setSearchUserId(e.target.value)}
-              style={{ padding: "10px", borderRadius: "6px", border: "1px solid #ccc", minWidth: "200px" }}
             />
             <button onClick={handleSearch}>Search Holdings</button>
             <button onClick={() => setShowAddForm(true)}>➕ Add User</button>
             <button onClick={handleReset} className="reset-button">Clear All</button>
           </div>
 
-          {/* Add Stock Form */}
-          {viewedUserId && (
-            <div style={{ margin: "1rem 0" }}>
-              <h3>Add Stock</h3>
-              <input
-                placeholder="Search Symbol"
-                value={symbol}
-                onChange={(e) => {
-                  setSymbol(e.target.value);
-                  fetchSuggestions(e.target.value);
-                }}
-                style={{ marginRight: "10px" }}
+          {userProfile && (
+            <div className="user-card">
+              <img
+                src={userProfile.profile_url || "https://via.placeholder.com/50"}
+                alt="Profile"
               />
-              {suggestions.length > 0 && (
-                <div style={{
-                  background: "#fff",
-                  border: "1px solid #ccc",
-                  padding: "5px",
-                  borderRadius: "4px",
-                  position: "absolute",
-                  zIndex: 10
-                }}>
-                  {suggestions.map((s, i) => (
-                    <div
-                      key={i}
-                      onClick={() => handleSymbolSelect(s)}
-                      style={{ padding: "5px", cursor: "pointer" }}
-                    >
-                      {s.tradingsymbol} ({s.exchange})
-                    </div>
-                  ))}
-                </div>
-              )}
-              <select value={exchange} onChange={(e) => setExchange(e.target.value)}>
-                <option value="NSE">NSE</option>
-                <option value="BSE">BSE</option>
-                <option value="MCX">MCX</option>
-              </select>
-              <input
-                type="number"
-                placeholder="Quantity"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-              />
-              <input
-                type="number"
-                placeholder="Buy Price"
-                value={buyPrice}
-                onChange={(e) => setBuyPrice(e.target.value)}
-              />
-              <button onClick={handleAddStock}>Add Stock</button>
+              <div>
+                <div>{userProfile.name}</div>
+                <div>User ID: {userProfile.user_id}</div>
+              </div>
             </div>
           )}
 
-          {/* Holdings Table */}
+          {viewedUserId && (
+            <div className="add-stock-card">
+              <h3>📥 Add Stock</h3>
+              <div className="add-stock-form">
+                <div className="input-group">
+                  <label>Symbol</label>
+                  <input
+                    type="text"
+                    placeholder="🔍 Type symbol..."
+                    value={symbol}
+                    onChange={(e) => {
+                      setSymbol(e.target.value);
+                      fetchSuggestions(e.target.value);
+                    }}
+                  />
+                  {suggestions.length > 0 && (
+                    <div className="suggestions-dropdown">
+                      {suggestions.map((s, i) => (
+                        <div
+                          key={i}
+                          className="suggestion"
+                          onClick={() => handleSymbolSelect(s)}
+                        >
+                          {s.tradingsymbol} ({s.exchange})
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="input-group">
+                  <label>Exchange</label>
+                  <select value={exchange} onChange={(e) => setExchange(e.target.value)}>
+                    <option value="NSE">NSE</option>
+                    <option value="BSE">BSE</option>
+                    <option value="MCX">MCX</option>
+                  </select>
+                </div>
+
+                <div className="input-group">
+                  <label>Quantity</label>
+                  <input
+                    type="number"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                  />
+                </div>
+
+                <div className="input-group">
+                  <label>Buy Price</label>
+                  <input
+                    type="number"
+                    value={buyPrice}
+                    onChange={(e) => setBuyPrice(e.target.value)}
+                  />
+                </div>
+
+                <button className="add-btn-animated" onClick={handleAddStock}>
+                  ➕ Add Stock
+                </button>
+
+                {(segment || estimatedInvestment) && (
+                  <div className="meta-info">
+                    {segment && <p><strong>Segment:</strong> {readableSegment}</p>}
+                    {estimatedInvestment && (
+                      <p><strong>Est. Investment:</strong> ₹{estimatedInvestment}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {loading ? (
             <p>Loading...</p>
           ) : (
@@ -233,11 +312,11 @@ const Vendor = () => {
               data={holdings}
               refresh={handleSearch}
               showDelete={(row) => row.source === "Manual"}
-              onDelete={(row) => handleRemoveStock(row.symbol)}
+              onDelete={(symbol) => handleRemoveStock(symbol)}
+              showCalculator={true}
             />
           )}
 
-          {/* Add Vendor Modal */}
           {showAddForm && (
             <div className="modal-backdrop">
               <div className="modal-content">

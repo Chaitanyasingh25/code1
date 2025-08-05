@@ -1,92 +1,142 @@
 .sidebar {
   width: 280px;
   min-height: 100vh;
-  background: #f9f9fa;
-  border-right: 1px solid #ddd;
-  padding: 20px;
-  box-sizing: border-box;
-  font-family: sans-serif;
+  padding: 24px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
 }
 
-.summary {
-  margin-bottom: 30px;
-  background: #ffffff;
-  border-radius: 10px;
-  padding: 15px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+.glass-panel {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
 }
 
-.summary h2 {
+.summary-card,
+.watchlist-card {
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+  animation: fadeIn 0.4s ease;
+}
+
+.summary-card h2 {
   font-size: 18px;
-  margin-bottom: 10px;
-  color: #222;
+  margin-bottom: 12px;
+  color: #1e40af;
 }
 
-.summary p {
-  margin: 5px 0;
-  font-size: 15px;
+.summary-stats p {
+  margin: 8px 0;
+  font-size: 14px;
+  color: #374151;
 }
 
-.summary .profit {
-  color: green;
-  font-weight: bold;
+.summary-stats span {
+  font-weight: 600;
 }
 
-.summary .loss {
-  color: red;
-  font-weight: bold;
-}
-
-.watchlist h3 {
-  margin-bottom: 10px;
+.watchlist-card h3 {
+  margin-bottom: 12px;
   font-size: 16px;
-  color: #333;
+  color: #1f2937;
 }
 
-.watchlist ul {
+.watchlist-list {
   list-style: none;
-  padding-left: 0;
+  padding: 0;
   margin: 0;
 }
 
-.watchlist li {
-  padding: 8px 10px;
-  background: #fff;
-  border-radius: 6px;
+.watchlist-item {
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-  transition: background 0.2s;
-}
-
-.watchlist li:hover {
-  background: #f1f1f1;
-}
-
-.watchlist button {
-  background: none;
-  color: red;
-  font-size: 16px;
-  border: none;
+  transition: background 0.2s ease, transform 0.2s ease;
   cursor: pointer;
+}
+
+.watchlist-item:hover {
+  background: rgba(255, 255, 255, 0.7);
+  transform: translateY(-2px);
+}
+
+.symbol-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.symbol-info small {
+  color: #64748b;
+}
+
+.tag {
+  font-size: 11px;
+  padding: 2px 6px;
+  background-color: #cbd5e1;
+  color: #1e293b;
+  border-radius: 8px;
+  display: inline-block;
+  margin-top: 4px;
+  width: fit-content;
+}
+
+.remove-btn {
+  background: none;
+  border: none;
+  font-size: 16px;
+  color: #ef4444;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.remove-btn:hover {
+  transform: scale(1.2);
 }
 
 .muted {
-  color: #888;
+  color: #9ca3af;
   font-style: italic;
+  font-size: 14px;
 }
 
-.calc-btn {
-  background-color: #4299e1;
-  color: white;
-  border: none;
-  padding: 5px 10px;
-  font-size: 14px;
-  border-radius: 4px;
-  cursor: pointer;
+/* Animations */
+.fade-in {
+  animation: fadeIn 0.5s ease;
 }
-.calc-btn:hover {
-  background-color: #2b6cb0;
+
+.slide-up {
+  animation: slideUp 0.4s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.profit {
+  color: #16a34a;
+  font-weight: bold;
+}
+
+.loss {
+  color: #dc2626;
+  font-weight: bold;
 }

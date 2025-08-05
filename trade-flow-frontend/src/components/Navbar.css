@@ -1,23 +1,25 @@
-/* Navbar.css */
 .custom-navbar {
   display: flex;
   align-items: center;
-  height: 60px;
+  height: 64px;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(12px);
+  padding: 0 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
   position: relative;
-  background-color: white;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  z-index: 10;
 }
 
 .navbar-left {
   position: absolute;
-  left: 20px;
+  left: 24px;
 }
 
 .navbar-left h1 {
-  color: black;
   font-size: 24px;
   margin: 0;
-  font-weight: bold;
+  font-weight: 700;
+  color: #1e40af;
 }
 
 .navbar-center-wrapper {
@@ -27,46 +29,39 @@
 }
 
 .navbar-center {
-  list-style: none;
   display: flex;
+  list-style: none;
   gap: 40px;
   margin: 0;
   padding: 0;
 }
 
 .navbar-center li a {
-  text-decoration: none;
-  color: black;
-  font-size: 16px;
   position: relative;
+  font-size: 16px;
+  color: #1e293b;
+  text-decoration: none;
   font-weight: 500;
-  padding-bottom: 5px;
   transition: color 0.3s ease;
+  padding-bottom: 4px;
 }
 
 .navbar-center li a:hover {
-  color: #1976d2;
+  color: #4f46e5;
 }
 
 .navbar-center li.active a::after,
 .navbar-center li a:hover::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 2px;
   width: 100%;
-  background-color: #1976d2;
-  transition: width 0.3s ease;
 }
 
 .navbar-center li a::after {
   content: "";
   position: absolute;
   left: 0;
-  bottom: 0;
+  bottom: -2px;
   height: 2px;
-  width: 0%;
-  background-color: #1976d2;
+  width: 0;
+  background-color: #4f46e5;
   transition: width 0.3s ease;
 }

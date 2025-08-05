@@ -23,14 +23,31 @@ def login():
 def callback():
     request_token = request.args.get("request_token")
     if not request_token:
+        print("❌ No request token provided in callback.")
         return "Login failed: No request token provided."
 
     try:
+        print("🔁 Generating session using request_token...")
         data = kite.generate_session(request_token, api_secret=os.getenv("KITE_API_SECRET"))
+        print("✅ Kite session generated.")
+        print("User ID:", data["user_id"])
+        print("Access Token:", data["access_token"])
+
         kite.set_access_token(data["access_token"])
 
-        # Save user session
-        conn = get_db_connection()
+        print("📦 Attempting DB connection with:")
+        print("MYSQL_USER:", os.getenv("MYSQL_USER"))
+        print("MYSQL_PASSWORD:", os.getenv("MYSQL_PASSWORD"))
+
+        # Connect to DB
+        try:
+            conn = get_db_connection()
+            print("✅ DB connection inside callback successful.")
+        except Exception as db_err:
+            print("❌ DB connection inside callback failed:", db_err)
+            return f"Login failed (DB): {str(db_err)}"
+
+        # Insert/update access_token
         cursor = conn.cursor()
         cursor.execute("""
             INSERT INTO users (user_id, access_token, created_at)
@@ -44,24 +61,68 @@ def callback():
         cursor.close()
         conn.close()
 
-        # Create JWT token
+        # JWT
         jwt_expiry = datetime.utcnow() + timedelta(minutes=JWT_EXPIRY_MINUTES)
         token = jwt.encode({
             "user_id": data["user_id"],
             "exp": int(jwt_expiry.timestamp())
         }, JWT_SECRET, algorithm="HS256")
 
-        # ✅ This is the key line:
         query = urlencode({
             "token": token,
             "user_id": data["user_id"]
         })
-        print("LOGIN CALLBACK REDIRECT TO FRONTEND:")
+        print("🔐 JWT created, redirecting to frontend:")
         print(f"http://localhost:5173/vendor?{query}")
         return redirect(f"http://localhost:5173/vendor?{query}")
 
     except Exception as e:
+        print("❌ Exception in login callback:", e)
         return f"Login failed: {str(e)}"
+
+# @auth_bp.route("/login/callback")
+# def callback():
+#     request_token = request.args.get("request_token")
+#     if not request_token:
+#         return "Login failed: No request token provided."
+
+#     try:
+#         data = kite.generate_session(request_token, api_secret=os.getenv("KITE_API_SECRET"))
+#         kite.set_access_token(data["access_token"])
+
+#         # Save user session
+#         conn = get_db_connection()
+#         cursor = conn.cursor()
+#         cursor.execute("""
+#             INSERT INTO users (user_id, access_token, created_at)
+#             VALUES (%s, %s, %s)
+#             ON DUPLICATE KEY UPDATE access_token=%s, created_at=%s
+#         """, (
+#             data["user_id"], data["access_token"], datetime.utcnow(),
+#             data["access_token"], datetime.utcnow()
+#         ))
+#         conn.commit()
+#         cursor.close()
+#         conn.close()
+
+#         # Create JWT token
+#         jwt_expiry = datetime.utcnow() + timedelta(minutes=JWT_EXPIRY_MINUTES)
+#         token = jwt.encode({
+#             "user_id": data["user_id"],
+#             "exp": int(jwt_expiry.timestamp())
+#         }, JWT_SECRET, algorithm="HS256")
+
+#         # ✅ This is the key line:
+#         query = urlencode({
+#             "token": token,
+#             "user_id": data["user_id"]
+#         })
+#         print("LOGIN CALLBACK REDIRECT TO FRONTEND:")
+#         print(f"http://localhost:5173/vendor?{query}")
+#         return redirect(f"http://localhost:5173/vendor?{query}")
+
+#     except Exception as e:
+#         return f"Login failed: {str(e)}"
 
 
 # JWT middleware

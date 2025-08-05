@@ -1,4 +1,3 @@
-# vendor.py
 from flask import Blueprint, request, jsonify
 from db import get_db_connection
 from kite_client import get_kite
@@ -33,52 +32,130 @@ def add_vendor_user():
 
 @vendor_bp.route("/api/vendor/holdings/<user_id>", methods=["GET"])
 def get_vendor_holdings(user_id):
-    try:
-        kite = get_kite(user_id)
-        holdings = kite.holdings()
-    except Exception as e:
-        return jsonify({"error": str(e)}), 400
-
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT symbol, lots FROM holding_config WHERE user_id = %s", (user_id,))
-    lots_map = {row["symbol"]: row["lots"] for row in cursor.fetchall()}
-    cursor.close()
-    conn.close()
+    
+    # 🟢 Fetch vendor profile info
+    cursor.execute("SELECT * FROM vendor_users WHERE user_id = %s", (user_id,))
+    vendor = cursor.fetchone()
 
-    result = []
-    for h in holdings:
-        symbol = h["tradingsymbol"]
-        ltp = h["last_price"]
-        prev_close = h.get("close_price", 0)
-        buy_price = h["average_price"]
-        quantity = h["quantity"]
-        lots = lots_map.get(symbol) or 1
+    if not vendor:
+        cursor.close()
+        conn.close()
+        return jsonify({"error": "User not found"}), 404
 
-        investment = round(buy_price * lots, 2)
-        current_value = round(ltp * lots, 2)
+    user_profile = {
+        "name": vendor["email"].split("@")[0].title(),
+        "user_id": vendor["user_id"],
+        "profile_url": f"https://ui-avatars.com/api/?name={vendor['email'].split('@')[0]}"
+    }
+
+    # 🟢 Fetch vendor holdings
+    cursor.execute("SELECT * FROM vendor_portfolio WHERE user_id = %s", (user_id,))
+    rows = cursor.fetchall()
+
+    if not rows:
+        cursor.close()
+        conn.close()
+        return jsonify({ "user": user_profile, "holdings": [] })
+
+    from instrument_master import instrument_data
+
+    kite = get_kite(user_id, suppress_exceptions=True)
+    if not kite:
+        print(f"[KITE ERROR] Could not fetch token for user: {user_id}. Quotes and margins will be skipped.")
+
+    results = []
+    for row in rows:
+        symbol = row["symbol"]
+        exchange = row["exchange"]
+        quantity = int(row["quantity"])
+        buy_price = float(row["buy_price"])
+
+        ltp = buy_price
+        prev_close = 0
+        margin_required = 0
+        span = 0
+        exposure = 0
+        leverage = 0
+
+        if kite:
+            full = f"{exchange}:{symbol}"
+            try:
+                quote = kite.quote([full])[full]
+                ltp = quote["last_price"]
+                prev_close = quote["ohlc"]["close"]
+            except Exception as e:
+                print(f"[QUOTE ERROR] {symbol} => {e}")
+
+            try:
+                margin_payload = [{
+                    "exchange": exchange,
+                    "tradingsymbol": symbol,
+                    "transaction_type": "BUY",
+                    "variety": "regular",
+                    "product": "NRML",
+                    "order_type": "MARKET",
+                    "quantity": quantity,
+                    "price": float(ltp) if ltp else 1.0
+                }]
+
+                margin_res = kite.order_margins(margin_payload)
+                margin_required = margin_res[0].get("total", 0)
+                span = margin_res[0].get("data", {}).get("span", 0)
+                exposure = margin_res[0].get("data", {}).get("exposure", 0)
+
+                if not margin_required:
+                    margin_payload[0]["product"] = "MIS"
+                    margin_res = kite.order_margins(margin_payload)
+                    margin_required = margin_res[0].get("total", 0)
+                    span = margin_res[0].get("data", {}).get("span", 0)
+                    exposure = margin_res[0].get("data", {}).get("exposure", 0)
+
+                if margin_required > 0:
+                    leverage = round((ltp * quantity) / margin_required, 2)
+
+            except Exception as e:
+                print(f"[MARGIN ERROR] {symbol} => {e}")
+                margin_required = 0
+
+        investment = round(buy_price * quantity, 2)
+        current_value = round(ltp * quantity, 2)
         pnl = round(current_value - investment, 2)
-        return_pct = round(((ltp - buy_price) / buy_price) * 100, 2) if buy_price > 0 else None
-        day_change = round(ltp - prev_close, 2) if prev_close > 0 else None
-        day_change_pct = round((ltp - prev_close) / prev_close * 100, 2) if prev_close > 0 else None
+        return_pct = round((pnl / investment) * 100, 2) if investment > 0 else 0
+        day_change = round(ltp - prev_close, 2) if prev_close else 0
+        day_change_pct = round((ltp - prev_close) / prev_close * 100, 2) if prev_close else 0
 
-        result.append({
+        results.append({
             "symbol": symbol,
+            "exchange": exchange,
             "buy_price": buy_price,
             "quantity": quantity,
-            "lots": lots,
+            "lots": quantity,
             "investment": investment,
-            "last_price": ltp,
             "current_value": current_value,
             "pnl": pnl,
             "return_pct": return_pct,
             "day_change": day_change,
             "day_change_pct": day_change_pct,
+            "margin_required": margin_required,
+            "span_margin": span,
+            "exposure_margin": exposure,
+            "leverage": leverage,
+            "source": "Manual"
         })
 
+    cursor.close()
+    conn.close()
 
-    return jsonify(result)
+    # 🟢 Return both user + holdings
+    return jsonify({
+        "user": user_profile,
+        "holdings": results
+    })
 
+
+# Other routes (unchanged)
 @vendor_bp.route("/api/vendor/find-user")
 def find_user():
     query = request.args.get("q", "").strip()
@@ -98,6 +175,7 @@ def find_user():
     conn.close()
 
     return jsonify(rows)
+
 
 @vendor_bp.route("/api/vendor/<user_id>/add-stock", methods=["POST"])
 def add_stock_to_vendor(user_id):
@@ -122,6 +200,7 @@ def add_stock_to_vendor(user_id):
 
     return jsonify({"message": "Stock added to vendor portfolio."})
 
+
 @vendor_bp.route("/api/vendor/portfolio/<user_id>", methods=["GET"])
 def get_vendor_portfolio(user_id):
     conn = get_db_connection()
@@ -136,6 +215,7 @@ def get_vendor_portfolio(user_id):
     conn.close()
     return jsonify(rows)
 
+
 @vendor_bp.route("/api/vendor/all", methods=["GET"])
 def list_all_vendors():
     conn = get_db_connection()
@@ -147,7 +227,6 @@ def list_all_vendors():
     for vendor in vendors:
         uid = vendor["user_id"]
 
-        # Get total investment (from vendor_portfolio)
         cursor.execute("""
             SELECT SUM(quantity * buy_price) AS investment
             FROM vendor_portfolio
