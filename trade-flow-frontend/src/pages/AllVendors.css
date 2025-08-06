@@ -1,22 +1,30 @@
-/* Ensure parent container covers full screen */
-body, html, #root {
+/* Ensure root-level containers fill the viewport */
+html, body, #root {
   margin: 0;
   padding: 0;
   height: 100%;
   width: 100%;
+  font-family: 'Segoe UI', sans-serif;
+  background-color: #f9fafb; /* soft background tone */
+  overflow-x: hidden;
 }
 
-/* If you have a main container wrapping .dashboard-content */
+/* Main layout wrapper (flex container) */
 .main-container {
-  width: 100%;
   display: flex;
-  justify-content: center; /* optional, for centering */
-  align-items: flex-start; /* optional */
+  flex-direction: row;
+  min-height: 100vh;
+  width: 100%;
+  overflow: hidden;
 }
 
-/* Optional: Stretch dashboard-content inside parent */
+/* Central dashboard content */
 .dashboard-content {
-  width: 100%;
-  max-width: 1200px; /* optional, for max size */
-  margin: 0 auto;     /* center it */
+  flex: 1;
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }

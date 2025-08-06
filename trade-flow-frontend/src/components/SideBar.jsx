@@ -3,8 +3,9 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import "./SideBar.css";
 import TradeModal from "./TradeModal";
+import SearchBar from "./searchbar"; // ✅ Import SearchBar
 
-const SideBar = ({ watchlist, refresh, dashboardData }) => {
+const SideBar = ({ watchlist, refresh, dashboardData, setDashboardData }) => {
   const [summary, setSummary] = useState({ investment: 0, return_pct: 0 });
   const [selectedSymbol, setSelectedSymbol] = useState(null);
 
@@ -38,6 +39,11 @@ const SideBar = ({ watchlist, refresh, dashboardData }) => {
 
   return (
     <aside className="sidebar glass-panel fade-in">
+      {/* ✅ Search Bar inside sidebar */}
+      <div className="sidebar-search">
+        <SearchBar onAddToWatchlist={refresh} setDashboardData={setDashboardData} />
+      </div>
+
       <section className="summary-card">
         <h2>💼 Investment Summary</h2>
         <div className="summary-stats">

@@ -30,13 +30,22 @@
 }
 
 .dashboard-table input[type="number"] {
-  width: 75px;
-  padding: 6px;
+  width: 100%;
+  padding: 4px 0;
   font-size: 14px;
-  border-radius: 6px;
-  border: 1px solid #ccc;
-  background: rgba(255, 255, 255, 0.9);
-  transition: all 0.3s ease;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #ccc;
+  outline: none;
+  transition: border-color 0.3s ease;
+}
+
+.dashboard-table input[type="number"]:focus {
+  border-bottom: 2px solid #3b82f6;
+}
+
+.dashboard-table td {
+  min-width: 100px;
 }
 
 .dashboard-table input[type="number"]:focus {

@@ -148,7 +148,9 @@ const SearchBar = ({ onAddToWatchlist, setDashboardData }) => {
           <option value="FUT">Futures</option>
           <option value="OPT">Options</option>
         </select>
-        <button onClick={() => handleSearch()}>Search</button>
+        <button className="icon-search-btn" onClick={() => handleSearch()} title="Search">
+  🔍
+</button>
       </div>
 
       {calcSymbol && (

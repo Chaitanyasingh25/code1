@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import SearchBar from "../components/searchbar";
+// import SearchBar from "../components/searchbar";
 import SideBar from "../components/SideBar";
 import DashboardTable from "../components/DashboardTable";
 import axios from "axios";
@@ -65,7 +65,7 @@ const Dashboard = () => {
           dashboardData={dashboardData}
         />
         <main className="dashboard-content">
-          <div className="search-bar-wrapper">
+          {/* <div className="search-bar-wrapper">
             <SearchBar
               onAddToWatchlist={fetchWatchlist}
               setDashboardData={setDashboardData}
@@ -73,7 +73,7 @@ const Dashboard = () => {
             <button className="reset-button" onClick={fetchDashboardData}>
               Reset
             </button>
-          </div>
+          </div> */}
           <DashboardTable
             data={dashboardData}
             refresh={fetchDashboardData}
